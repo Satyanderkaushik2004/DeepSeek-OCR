@@ -83,8 +83,11 @@ def draw_bounding_boxes(image, refs):
     font = ImageFont.load_default()
 
     img_idx = 0
+    image_files = []  # saved crops for each image ref, in order
     
     for i, ref in enumerate(refs):
+        if ref[1] == 'image':
+            image_files.append([])
         try:
             result = extract_coordinates_and_label(ref, image_width, image_height)
             if result:
@@ -105,7 +108,9 @@ def draw_bounding_boxes(image, refs):
                     if label_type == 'image':
                         try:
                             cropped = image.crop((x1, y1, x2, y2))
-                            cropped.save(f"{OUTPUT_PATH}/images/{img_idx}.jpg")
+                            image_name = f"{img_idx}.jpg"
+                            cropped.save(f"{OUTPUT_PATH}/images/{image_name}")
+                            image_files[-1].append(image_name)
                         except Exception as e:
                             print(e)
                             pass
@@ -134,12 +139,12 @@ def draw_bounding_boxes(image, refs):
         except:
             continue
     img_draw.paste(overlay, (0, 0), overlay)
-    return img_draw
+    return img_draw, image_files
 
 
 def process_image_with_refs(image, ref_texts):
-    result_image = draw_bounding_boxes(image, ref_texts)
-    return result_image
+    result_image, image_files = draw_bounding_boxes(image, ref_texts)
+    return result_image, image_files
 
 
 
@@ -234,11 +239,12 @@ if __name__ == "__main__":
 
         matches_ref, matches_images, mathes_other = re_match(outputs)
         # print(matches_ref)
-        result = process_image_with_refs(image_draw, matches_ref)
+        result, image_files = process_image_with_refs(image_draw, matches_ref)
 
 
-        for idx, a_match_image in enumerate(tqdm(matches_images, desc="image")):
-            outputs = outputs.replace(a_match_image, f'![](images/' + str(idx) + '.jpg)\n')
+        for a_match_image, files in zip(tqdm(matches_images, desc="image"), image_files):
+            links = ''.join(f'![](images/{name})\n' for name in files)
+            outputs = outputs.replace(a_match_image, links, 1)
 
         for idx, a_match_other in enumerate(tqdm(mathes_other, desc="other")):
             outputs = outputs.replace(a_match_other, '').replace('\\coloneqq', ':=').replace('\\eqqcolon', '=:')
