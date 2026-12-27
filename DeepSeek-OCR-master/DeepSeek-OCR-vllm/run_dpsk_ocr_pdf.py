@@ -161,8 +161,11 @@ def draw_bounding_boxes(image, refs, jdx):
     font = ImageFont.load_default()
 
     img_idx = 0
+    image_files = []  # saved crops for each image ref, in order
     
     for i, ref in enumerate(refs):
+        if ref[1] == 'image':
+            image_files.append([])
         try:
             result = extract_coordinates_and_label(ref, image_width, image_height)
             if result:
@@ -183,7 +186,9 @@ def draw_bounding_boxes(image, refs, jdx):
                     if label_type == 'image':
                         try:
                             cropped = image.crop((x1, y1, x2, y2))
-                            cropped.save(f"{OUTPUT_PATH}/images/{jdx}_{img_idx}.jpg")
+                            image_name = f"{jdx}_{img_idx}.jpg"
+                            cropped.save(f"{OUTPUT_PATH}/images/{image_name}")
+                            image_files[-1].append(image_name)
                         except Exception as e:
                             print(e)
                             pass
@@ -212,12 +217,12 @@ def draw_bounding_boxes(image, refs, jdx):
         except:
             continue
     img_draw.paste(overlay, (0, 0), overlay)
-    return img_draw
+    return img_draw, image_files
 
 
 def process_image_with_refs(image, ref_texts, jdx):
-    result_image = draw_bounding_boxes(image, ref_texts, jdx)
-    return result_image
+    result_image, image_files = draw_bounding_boxes(image, ref_texts, jdx)
+    return result_image, image_files
 
 
 def process_single_image(image):
@@ -301,14 +306,15 @@ if __name__ == "__main__":
 
         matches_ref, matches_images, mathes_other = re_match(content)
         # print(matches_ref)
-        result_image = process_image_with_refs(image_draw, matches_ref, jdx)
+        result_image, image_files = process_image_with_refs(image_draw, matches_ref, jdx)
 
 
         draw_images.append(result_image)
 
 
-        for idx, a_match_image in enumerate(matches_images):
-            content = content.replace(a_match_image, f'![](images/' + str(jdx) + '_' + str(idx) + '.jpg)\n')
+        for a_match_image, files in zip(matches_images, image_files):
+            links = ''.join(f'![](images/{name})\n' for name in files)
+            content = content.replace(a_match_image, links, 1)
 
         for idx, a_match_other in enumerate(mathes_other):
             content = content.replace(a_match_other, '').replace('\\coloneqq', ':=').replace('\\eqqcolon', '=:').replace('\n\n\n\n', '\n\n').replace('\n\n\n', '\n\n')
